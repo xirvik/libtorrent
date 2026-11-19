@@ -4,7 +4,9 @@
 #ifndef LIBTORRENT_DHT_TRACKER_H
 #define LIBTORRENT_DHT_TRACKER_H
 
+#include <algorithm>
 #include <vector>
+
 
 #include "globals.h"
 #include "net/address_list.h" // For SA.
@@ -33,6 +35,16 @@ public:
   }
   size_t size() const {
     return m_peers.size();
+  }
+
+  // Time of the most recent announce to this info hash.
+  uint32_t last_seen() const {
+    uint32_t result = 0;
+
+    for (auto seen : m_lastSeen)
+      result = std::max(result, seen);
+
+    return result;
   }
 
   void     add_peer(uint32_t addr, uint16_t port);

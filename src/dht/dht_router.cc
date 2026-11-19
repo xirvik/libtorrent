@@ -160,7 +160,7 @@ DhtRouter::get_tracker(const HashString& hash, bool create) {
   if (itr != m_trackers.end())
     return itr.tracker();
 
-  if (!create)
+  if (!create || m_trackers.size() >= max_trackers)
     return nullptr;
 
   std::pair<DhtTrackerList::accessor, bool> res =
@@ -502,9 +502,32 @@ DhtRouter::receive_timeout() {
     }
   }
 
+  // Announces that keep every entry fresh would otherwise lock new info
+  // hashes out of a full table, so make room by dropping the stalest.
+  if (m_trackers.size() >= max_trackers) {
+    std::vector<std::pair<uint32_t, HashString>> stale;
+    stale.reserve(m_trackers.size());
+
+    for (const auto& [hash, tracker] : m_trackers)
+      stale.emplace_back(tracker->last_seen(), hash);
+
+    std::nth_element(stale.begin(),
+                     stale.begin() + num_tracker_evict,
+                     stale.end(),
+                     [](const auto& a, const auto& b) { return a.first < b.first; });
+
+    for (auto itr = stale.begin(); itr != stale.begin() + num_tracker_evict; ++itr) {
+      auto tracker_itr = m_trackers.find(itr->second);
+
+      delete tracker_itr->second;
+      m_trackers.erase(tracker_itr);
+    }
+  }
+
   m_server.update();
 
   m_numRefresh++;
+
 }
 
 char*

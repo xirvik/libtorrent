@@ -377,7 +377,12 @@ DhtServer::create_announce_peer_response(const DhtMessage&            req,
 
   DhtTracker* tracker =
     m_router->get_tracker(*HashString::cast_from(info_hash.data()), true);
-  tracker->add_peer(sa->sa_inet()->address_n(), req[key_a_port].as_value());
+
+  if (tracker == nullptr)
+    throw dht_error(dht_error_generic, "Tracking too many info hashes");
+
+  tracker->add_peer(
+sa->sa_inet()->address_n(), req[key_a_port].as_value());
 }
 
 void

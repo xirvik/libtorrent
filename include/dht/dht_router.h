@@ -39,6 +39,13 @@ public:
   static constexpr unsigned int timeout_peer_announce =
     30 * 60; // Remove peers which haven't reannounced for 30 minutes.
 
+  // Maximum number of info hashes we keep peer lists for. Entries are
+  // removed once they hold no peers, and while the table is full the least
+  // recently announced 5% are evicted on every housekeeping update.
+  static constexpr size_t max_trackers      = 1024;
+  static constexpr size_t num_tracker_evict = max_trackers / 20;
+
+
   // A node ID of all zero.
   static HashString zero_id;
 
