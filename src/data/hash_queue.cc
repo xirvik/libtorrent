@@ -107,9 +107,7 @@ HashQueue::remove(HashQueueNode::id_type id) {
                         "Removing index:%" PRIu32 " from queue.",
                         hash_chunk->handle().index());
 
-            thread_base::release_global_lock();
             bool result = m_thread_disk->hash_queue()->remove(hash_chunk);
-            thread_base::acquire_global_lock();
 
             // The hash chunk was not found, so we need to wait until the hash
             // check finishes.
