@@ -176,7 +176,8 @@ log_group::internal_print(const HashString* hash,
 
   va_start(ap, fmt);
   int count = vsnprintf(first, 4096 - (first - buffer), fmt, ap);
-  first += std::min<unsigned int>(count, 4096 - 1);
+  first += std::min<unsigned int>(count, 4096 - (first - buffer) - 1);
+
   va_end(ap);
 
   if (count <= 0)
