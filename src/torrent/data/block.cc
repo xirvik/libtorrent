@@ -353,7 +353,9 @@ Block::invalidate_transfer(BlockTransfer* transfer) {
     return; // Consider if this should be an exception.
   }
 
-  m_notStalled -= (transfer->stall() == 0);
+  if (!transfer->is_erased() && transfer->stall() == 0)
+    m_notStalled--;
+
 
   // Do the canceling magic here.
   if (transfer->peer_info()->connection() != nullptr)
