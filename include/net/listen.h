@@ -9,6 +9,7 @@
 
 #include "socket_base.h"
 #include "socket_fd.h"
+#include "torrent/utils/priority_queue_default.h"
 #include "torrent/utils/socket_address.h"
 
 namespace torrent {
@@ -17,6 +18,8 @@ class Listen : public SocketBase {
 public:
   using slot_connection =
     std::function<void(SocketFd, const utils::socket_address&)>;
+
+  Listen();
 
   ~Listen() override {
     close();
@@ -45,7 +48,12 @@ public:
   void event_error() override;
 
 private:
+  void resume_accept();
+
   uint64_t m_port{ 0 };
+
+  utils::priority_item m_resume_accept;
+
 
   slot_connection m_slot_accepted;
 };

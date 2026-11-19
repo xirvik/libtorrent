@@ -1,10 +1,14 @@
 #define __STDC_FORMAT_MACROS
 
 #include <arpa/inet.h>
+#include <cerrno>
+#include <cstring>
+
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include "globals.h"
 #include "manager.h"
 #include "net/listen.h"
 #include "torrent/connection_manager.h"
@@ -15,6 +19,47 @@
 #include "torrent/utils/socket_address.h"
 
 namespace torrent {
+
+namespace {
+
+// Linux passes errors already pending on the new connection to accept(), and
+// a firewall rule refusing it gives EPERM: the connection is gone, the
+// listening socket is fine.
+bool
+accept_error_is_connection(int error) {
+  switch (error) {
+    case ECONNABORTED:
+    case EINTR:
+    case EPERM:
+    case EPROTO:
+    case ENOPROTOOPT:
+    case EOPNOTSUPP:
+    case ENETDOWN:
+    case ENETUNREACH:
+    case EHOSTDOWN:
+    case EHOSTUNREACH:
+#ifdef ENONET
+    case ENONET:
+#endif
+      return true;
+    default:
+      return false;
+  }
+}
+
+// Out of file descriptors or memory: the connection stays queued and the
+// socket stays readable.
+bool
+accept_error_is_resource(int error) {
+  return error == EMFILE || error == ENFILE || error == ENOBUFS ||
+         error == ENOMEM;
+}
+
+} // namespace
+
+Listen::Listen() {
+  m_resume_accept.slot() = [this] { resume_accept(); };
+}
 
 bool
 Listen::open(uint16_t                     first,
@@ -83,6 +128,8 @@ Listen::close() {
   if (!get_fd().is_valid())
     return;
 
+  priority_queue_erase(&taskScheduler, &m_resume_accept);
+
   manager->poll()->remove_read(this);
   manager->poll()->remove_error(this);
   manager->poll()->close(this);
@@ -100,9 +147,43 @@ Listen::event_read() {
   utils::socket_address sa;
   SocketFd              fd;
 
-  while ((fd = get_fd().accept(&sa)).is_valid())
-    m_slot_accepted(fd, sa);
+  while (true) {
+    fd = get_fd().accept(&sa);
+
+    if (fd.is_valid()) {
+      m_slot_accepted(fd, sa);
+      continue;
+    }
+
+    if (accept_error_is_connection(errno))
+      continue;
+
+    if (accept_error_is_resource(errno)) {
+      // Stop reading the socket for a while, else the queued connection
+      // makes it readable again at once.
+      lt_log_print(LOG_CONNECTION_LISTEN,
+                   "listen port %" PRIu64 " paused for a second: accept: %s",
+                   m_port,
+                   std::strerror(errno));
+
+      manager->poll()->remove_read(this);
+      priority_queue_erase(&taskScheduler, &m_resume_accept);
+      priority_queue_insert(
+        &taskScheduler,
+        &m_resume_accept,
+        (cachedTime + utils::timer::from_seconds(1)).round_seconds());
+    }
+
+    return;
+  }
 }
+
+void
+Listen::resume_accept() {
+  if (get_fd().is_valid())
+    manager->poll()->insert_read(this);
+}
+
 
 void
 Listen::event_write() {
