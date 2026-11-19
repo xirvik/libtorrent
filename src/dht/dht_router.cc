@@ -88,8 +88,13 @@ DhtRouter::DhtRouter(const Object& cache, const utils::socket_address* sa)
       const Object::list_type& contacts = cache.get_key_list("contacts");
 
       for (const auto& contact : contacts) {
-        auto contact_as_list = contact.as_list();
-        m_contacts->emplace_back(contact_as_list[0].as_string(),
+        const Object::list_type& contact_as_list = contact.as_list();
+
+        if (contact_as_list.size() != 2)
+          throw bencode_error("Loading cache: Invalid contact.");
+
+        m_contacts->emplace_back(
+contact_as_list[0].as_string(),
                                  contact_as_list[1].as_value());
       }
     }
