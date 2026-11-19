@@ -32,7 +32,7 @@
   lt_log_print_info(LOG_PROTOCOL_PIECE_EVENTS,                                 \
                     this->download()->info(),                                  \
                     "piece_events",                                            \
-                    "%40s " log_fmt,                                           \
+                    "%40.40s " log_fmt,                                           \
                     this->peer_info()->id_hex(),                               \
                     __VA_ARGS__);
 

@@ -21,14 +21,14 @@
   lt_log_print_info(LOG_PROTOCOL_METADATA_EVENTS,                              \
                     this->download()->info(),                                  \
                     "metadata_events",                                         \
-                    "%40s " log_fmt,                                           \
+                    "%40.40s " log_fmt,                                           \
                     this->peer_info()->id_hex(),                               \
                     __VA_ARGS__);
 #define LT_LOG_STORAGE_ERRORS(log_fmt, ...)                                    \
   lt_log_print_info(LOG_PROTOCOL_STORAGE_ERRORS,                               \
                     this->download()->info(),                                  \
                     "storage_errors",                                          \
-                    "%40s " log_fmt,                                           \
+                    "%40.40s " log_fmt,                                           \
                     this->peer_info()->id_hex(),                               \
                     __VA_ARGS__);
 

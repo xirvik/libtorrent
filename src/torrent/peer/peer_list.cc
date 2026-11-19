@@ -335,7 +335,7 @@ PeerList::disconnected(iterator itr, int flags) {
     // Currently we only log these as it only affects the culling of
     // peers.
     LT_LOG_EVENTS("disconnected with non-zero transfer counter (%" PRIu32
-                  ") for peer %40s",
+                  ") for peer %40.40s",
                   itr->second->transfer_counter(),
                   itr->second->id_hex());
   }
