@@ -340,9 +340,17 @@ FileList::initialize(uint64_t torrentSize, uint32_t chunkSize) {
     throw internal_error("FileList::initialize() chunk_size() == 0.",
                          data()->hash());
 
+  uint64_t chunk_count =
+    torrentSize / chunkSize + (torrentSize % chunkSize != 0);
+
+  if (chunk_count > std::numeric_limits<Bitfield::size_type>::max())
+    throw input_error(
+      "Torrent has more chunks than the chunk index can address.");
+
   m_chunkSize   = chunkSize;
   m_torrentSize = torrentSize;
   m_rootDir     = ".";
+
 
   m_data.mutable_completed_bitfield()->set_size_bits(
     (size_bytes() + chunk_size() - 1) / chunk_size());
