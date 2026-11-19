@@ -55,6 +55,9 @@ public:
   static constexpr size_t metadata_piece_shift = 14;
   static constexpr size_t metadata_piece_size  = 1 << metadata_piece_shift;
 
+  static size_t metadata_piece_length(size_t piece, size_t metadata_size);
+
+
   ProtocolExtension();
   ProtocolExtension(const ProtocolExtension&) = default;
   ~ProtocolExtension() {

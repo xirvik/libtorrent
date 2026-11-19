@@ -149,6 +149,19 @@ ProtocolExtension::build_bencode(size_t maxLength, const char* format, ...) {
   return DataBuffer(b, b + length);
 }
 
+size_t
+ProtocolExtension::metadata_piece_length(size_t piece, size_t metadata_size) {
+  size_t offset = piece << metadata_piece_shift;
+
+  if (offset >= metadata_size)
+    return 0;
+
+  if (metadata_size - offset < metadata_piece_size)
+    return metadata_size - offset;
+
+  return metadata_piece_size;
+}
+
 DataBuffer
 ProtocolExtension::generate_toggle_message(MessageType t, bool on) {
   // TODO: Check if we're accepting this message type?
@@ -412,9 +425,8 @@ ProtocolExtension::send_metadata_piece(size_t piece) {
 
   // data: { "msg_type" => 1, "piece" => ..., "total_size" => ... } followed by
   // piece data (outside of dictionary)
-  size_t length = piece == pieceEnd - 1
-                    ? m_download->info()->metadata_size() % metadata_piece_size
-                    : metadata_piece_size;
+  size_t length = metadata_piece_length(piece, metadataSize);
+
   m_pendingType = UT_METADATA;
   m_pending     = build_bencode((2 * sizeof(size_t)) + length + 120,
                             "d8:msg_typei1e5:piecei%zue10:total_sizei%zuee",
