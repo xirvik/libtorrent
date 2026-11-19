@@ -435,6 +435,18 @@ DownloadMain::do_peer_exchange() {
       current.push_back(SocketAddressCompact(
         sa->sa_inet()->address_n(), htons(pcb->peer_info()->listen_port())));
 
+    // Still using the old buffer? Make a copy in this rare case. Both pex
+    // buffers are freed at the end of this function, so the copy has to
+    // happen before any continue below.
+    DataBuffer* message = pcb->extension_message();
+
+    if (!message->empty() && (message->data() == m_ut_pex_initial.data() ||
+                              message->data() == m_ut_pex_delta.data())) {
+      char* buffer = new char[message->length()];
+      memcpy(buffer, message->data(), message->length());
+      message->set(buffer, buffer + message->length(), true);
+    }
+
     if (!pcb->extensions()->is_remote_supported(ProtocolExtension::UT_PEX))
       continue;
 
@@ -454,17 +466,8 @@ DownloadMain::do_peer_exchange() {
       continue;
     }
 
-    // Still using the old buffer? Make a copy in this rare case.
-    DataBuffer* message = pcb->extension_message();
-
-    if (!message->empty() && (message->data() == m_ut_pex_initial.data() ||
-                              message->data() == m_ut_pex_delta.data())) {
-      char* buffer = new char[message->length()];
-      memcpy(buffer, message->data(), message->length());
-      message->set(buffer, buffer + message->length(), true);
-    }
-
     pcb->do_peer_exchange();
+
   }
 
   std::sort(current.begin(), current.end(), SocketAddressCompact_less());
