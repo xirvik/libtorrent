@@ -11,30 +11,43 @@
 #include "data/chunk_iterator.h"
 #include "torrent/exceptions.h"
 
-sigjmp_buf jmp_disk_full;
+thread_local sigjmp_buf            jmp_disk_full;
+thread_local volatile sig_atomic_t jmp_disk_full_armed;
+
+struct sigaction bus_handler_oldact;
 
 void
-bus_handler(int, siginfo_t* si, void*) {
-  if (si->si_code == BUS_ADRERR)
-    siglongjmp(jmp_disk_full, 1);
+bus_handler(int signum, siginfo_t*, void*) {
+  // Not a fault in our own copy: reinstate the previous handler and return,
+  // so the faulting access repeats and is handled the way it was before.
+  if (!jmp_disk_full_armed) {
+    struct sigaction sa = bus_handler_oldact;
+
+    if ((sa.sa_flags & SA_SIGINFO) == 0 && sa.sa_handler == SIG_IGN)
+      sa.sa_handler = SIG_DFL;
+
+    sigaction(signum, &sa, nullptr);
+    return;
+  }
+
+  jmp_disk_full_armed = 0;
+  siglongjmp(jmp_disk_full, 1);
 }
 
 namespace torrent {
 
-static inline int
-intercept_sigbus(struct sigaction* oldact) noexcept(false) {
+static inline void
+intercept_sigbus(struct sigaction* oldact) {
   struct sigaction sa;
   std::memset(&sa, 0, sizeof(sa));
   sa.sa_sigaction = bus_handler;
   sa.sa_flags     = SA_SIGINFO;
-  sigfillset(&sa.sa_mask);
+  sigemptyset(&sa.sa_mask);
   sigaction(SIGBUS, &sa, oldact);
 
-  if (sigsetjmp(jmp_disk_full, 1)) {
-    return 1;
-  }
-
-  return 0;
+  if ((oldact->sa_flags & SA_SIGINFO) == 0 ||
+      oldact->sa_sigaction != &bus_handler)
+    bus_handler_oldact = *oldact;
 }
 
 bool
@@ -242,13 +255,18 @@ Chunk::from_buffer(const void* buffer, uint32_t position, uint32_t length) {
   Chunk::data_type data;
   ChunkIterator    itr(this, position, position + length);
 
-  // Start to intercept SIGBUS
+  // Start to intercept SIGBUS. The jump target must be in this frame, as
+  // the handler returns here while the copy below is still on the stack.
   struct sigaction oldact;
-  if (intercept_sigbus(&oldact)) {
-    // Stop intercepting SIGBUS
+  intercept_sigbus(&oldact);
+
+  if (sigsetjmp(jmp_disk_full, 1) != 0) {
     sigaction(SIGBUS, &oldact, nullptr);
-    throw storage_error("no space left on disk");
+    throw storage_error(
+      "failed to write chunk, the file was truncated or the disk is full");
   }
+
+  jmp_disk_full_armed = 1;
 
   do {
     data = itr.data();
@@ -257,8 +275,11 @@ Chunk::from_buffer(const void* buffer, uint32_t position, uint32_t length) {
     buffer = static_cast<const char*>(buffer) + data.second;
   } while (itr.next());
 
+  jmp_disk_full_armed = 0;
+
   // Stop intercepting SIGBUS
   sigaction(SIGBUS, &oldact, nullptr);
+
 
   return true;
 }
