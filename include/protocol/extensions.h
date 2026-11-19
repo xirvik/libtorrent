@@ -62,7 +62,9 @@ public:
   ProtocolExtension(const ProtocolExtension&) = default;
   ~ProtocolExtension() {
     delete[] m_read;
+    m_pending.clear();
   }
+
 
   void cleanup();
 
