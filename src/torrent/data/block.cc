@@ -358,9 +358,15 @@ Block::invalidate_transfer(BlockTransfer* transfer) {
 
 
   // Do the canceling magic here.
-  if (transfer->peer_info()->connection() != nullptr)
+  if (transfer->peer_info()->connection() != nullptr) {
     transfer->peer_info()->connection()->cancel_transfer(transfer);
+    return;
+  }
+
+  transfer->set_peer_info(nullptr);
+  delete transfer;
 }
+
 
 void
 Block::remove_erased_transfers() {
