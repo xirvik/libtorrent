@@ -69,7 +69,8 @@ public:
   }
 
 private:
-  struct stat m_stat;
+  struct stat m_stat{};
+
 };
 
 } // namespace utils
