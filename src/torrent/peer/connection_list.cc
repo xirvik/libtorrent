@@ -73,7 +73,9 @@ ConnectionList::insert(PeerInfo*          peerInfo,
     m_download, peerInfo, fd, bitfield, encryptionInfo, extensions);
 
   if (!peerConnection->get_fd().is_valid()) {
+    peerInfo->set_connection(nullptr);
     delete peerConnection;
+
     return nullptr;
   }
 
