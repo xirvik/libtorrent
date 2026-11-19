@@ -124,7 +124,7 @@ private:
   char* m_begin;
   char* m_end;
 
-  int m_prot;
+  int m_prot{ PROT_NONE };
   int m_flags;
 };
 
@@ -136,7 +136,9 @@ MemoryChunk::is_valid_range(uint32_t offset, uint32_t length) const {
 inline void
 MemoryChunk::clear() {
   m_ptr = m_begin = m_end = nullptr;
+  m_prot                  = PROT_NONE;
   m_flags                 = PROT_NONE;
+
 }
 
 inline uint32_t
