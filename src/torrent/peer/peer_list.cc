@@ -13,6 +13,7 @@
 #include "torrent/peer/peer_info.h"
 #include "torrent/peer/peer_list.h"
 #include "torrent/utils/log.h"
+#include "torrent/net/socket_address.h"
 #include "torrent/utils/socket_address.h"
 
 #define LT_LOG_EVENTS(log_fmt, ...)                                            \
@@ -24,6 +25,52 @@
 #define LT_LOG_SA_FMT "'%s:%" PRIu16 "'"
 
 namespace torrent {
+
+namespace {
+
+bool
+is_loopback_peer(const sockaddr* sa) {
+  switch (sa->sa_family) {
+    case AF_INET:
+      return (ntohl(reinterpret_cast<const sockaddr_in*>(sa)->sin_addr.s_addr) >>
+              24) == 127;
+    case AF_INET6:
+      if (sa_is_v4mapped(sa))
+        return reinterpret_cast<const sockaddr_in6*>(sa)->sin6_addr.s6_addr[12] ==
+               127;
+      return IN6_IS_ADDR_LOOPBACK(&reinterpret_cast<const sockaddr_in6*>(sa)->sin6_addr);
+    default:
+      return false;
+  }
+}
+
+bool
+is_link_local_peer(const sockaddr* sa) {
+  switch (sa->sa_family) {
+    case AF_INET:
+      return (ntohl(reinterpret_cast<const sockaddr_in*>(sa)->sin_addr.s_addr) &
+              0xffff0000) == 0xa9fe0000;
+    case AF_INET6: {
+      const in6_addr* addr = &reinterpret_cast<const sockaddr_in6*>(sa)->sin6_addr;
+
+      if (sa_is_v4mapped(sa))
+        return addr->s6_addr[12] == 169 && addr->s6_addr[13] == 254;
+
+      return IN6_IS_ADDR_LINKLOCAL(addr) || IN6_IS_ADDR_MC_LINKLOCAL(addr);
+    }
+    default:
+      return false;
+  }
+}
+
+// Addresses a remote peer list must never be able to point the client at.
+bool
+is_unroutable_peer(const sockaddr* sa) {
+  return sa_is_any(sa) || sa_is_broadcast(sa) || is_loopback_peer(sa) ||
+         is_link_local_peer(sa);
+}
+
+} // namespace
 
 // TODO: Clean up...
 bool
@@ -164,7 +211,8 @@ PeerList::insert_available(const void* al) {
 
   for (; itr != last; itr++) {
     if (!socket_address_key::is_comparable_sockaddr(itr->c_sockaddr()) ||
-        itr->port() == 0) {
+        itr->port() == 0 || is_unroutable_peer(itr->c_sockaddr())) {
+
       invalid++;
       LT_LOG_ADDRESS("skipped invalid address " LT_LOG_SA_FMT,
                      itr->address_str().c_str(),
