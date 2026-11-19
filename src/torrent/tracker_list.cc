@@ -22,6 +22,45 @@
 
 namespace torrent {
 
+namespace {
+constexpr size_t max_failure_message_size = 512;
+
+// Collapse control and non-ASCII bytes so a tracker cannot inject escape
+// sequences or line breaks into logs and client UIs.
+std::string
+sanitize_failure_message(const std::string& msg) {
+  std::string result;
+  bool        unprintable{};
+  bool        space{};
+
+  for (auto c : msg) {
+    if (c < ' ' || c > '~') {
+      if (c == '\n' || c == '\r' || c == '\t') {
+        if (!space && !unprintable)
+          result += ' ';
+
+        space = true;
+        continue;
+      }
+
+      if (!unprintable)
+        result += '*';
+
+      unprintable = true;
+      space       = false;
+      continue;
+    }
+
+    result += c;
+
+    unprintable = false;
+    space       = false;
+  }
+
+  return result.substr(0, max_failure_message_size);
+}
+} // namespace
+
 bool
 TrackerList::has_active() const {
   return std::any_of(begin(), end(), std::mem_fn(&Tracker::is_busy));
@@ -337,14 +376,16 @@ TrackerList::receive_failed(Tracker* tb, const std::string& msg) {
     throw internal_error(
       "TrackerList::receive_failed(...) called but the iterator is invalid.");
 
+  auto sanitized_msg = sanitize_failure_message(msg);
+
   LT_LOG_TRACKER(INFO,
                  "failed to connect to tracker (url:%s msg:%s)",
                  tb->url().c_str(),
-                 msg.c_str());
+                 sanitized_msg.c_str());
 
   tb->m_failed_time_last = cachedTime.seconds();
   tb->m_failed_counter++;
-  m_slot_failed(tb, msg);
+  m_slot_failed(tb, sanitized_msg);
 }
 
 void
@@ -373,13 +414,16 @@ TrackerList::receive_scrape_failed(Tracker* tb, const std::string& msg) {
     throw internal_error(
       "TrackerList::receive_failed(...) called but the iterator is invalid.");
 
+  auto sanitized_msg = sanitize_failure_message(msg);
+
   LT_LOG_TRACKER(INFO,
                  "failed to scrape tracker (url:%s msg:%s)",
                  tb->url().c_str(),
-                 msg.c_str());
+                 sanitized_msg.c_str());
 
   if (m_slot_scrape_failed)
-    m_slot_scrape_failed(tb, msg);
+    m_slot_scrape_failed(tb, sanitized_msg);
+
 }
 
 } // namespace torrent
