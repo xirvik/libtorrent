@@ -25,7 +25,7 @@ public:
     : m_download(nullptr)
     , m_encodingList(nullptr) {}
 
-  void initialize(Object& b);
+  void initialize(Object& b, bool is_session);
 
   void parse_tracker(const Object& b);
 

@@ -170,15 +170,15 @@ encoding_list() {
   return manager->encoding_list();
 }
 
-Download
-download_add(Object* object) {
+static Download
+download_add_impl(Object* object, bool is_session) {
   std::unique_ptr<DownloadWrapper> download(new DownloadWrapper);
 
   DownloadConstructor ctor;
   ctor.set_download(download.get());
   ctor.set_encoding_list(manager->encoding_list());
 
-  ctor.initialize(*object);
+  ctor.initialize(*object, is_session);
 
   std::string infoHash;
   if (download->info()->is_meta_download())
@@ -222,6 +222,16 @@ download_add(Object* object) {
 
   download->set_bencode(object);
   return Download(download.release());
+}
+
+Download
+download_add(Object* object) {
+  return download_add_impl(object, false);
+}
+
+Download
+download_add_session(Object* object) {
+  return download_add_impl(object, true);
 }
 
 void

@@ -84,6 +84,10 @@ encoding_list() LIBTORRENT_EXPORT;
 // Might consider redesigning that...
 Download
 download_add(Object* s) LIBTORRENT_EXPORT;
+
+// Only use for session data loaded from a trusted source.
+Download
+download_add_session(Object* s) LIBTORRENT_EXPORT;
 void
 download_remove(Download d) LIBTORRENT_EXPORT;
 

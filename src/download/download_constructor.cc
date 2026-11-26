@@ -39,9 +39,12 @@ struct download_constructor_encoding_match {
 };
 
 void
-DownloadConstructor::initialize(Object& b) {
-  if (!b.has_key_map("info") && b.has_key_string("magnet-uri"))
+DownloadConstructor::initialize(Object& b, bool is_session) {
+  if (!b.has_key_map("info") && b.has_key_string("magnet-uri")) {
     parse_magnet_uri(b, b.get_key_string("magnet-uri"));
+  } else if (!is_session && b.get_key("info").has_key("meta_download")) {
+    throw input_error("External torrent has an internal meta-download marker.");
+  }
 
   if (b.has_key_string("encoding"))
     m_defaultEncoding = b.get_key_string("encoding");
@@ -113,6 +116,10 @@ DownloadConstructor::parse_info(const Object& b) {
   if (m_download->info()->is_meta_download()) {
     if (b.get_key_string("pieces").length() != HashString::size_data)
       throw input_error("Meta-download has invalid piece data.");
+
+    if (m_download->info()->name() !=
+        utils::transform_hex(b.get_key_string("pieces")) + ".meta")
+      throw input_error("Meta-download has invalid name.");
 
     chunkSize = 1;
     parse_single_file(b, chunkSize);
