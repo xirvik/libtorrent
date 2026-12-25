@@ -170,9 +170,6 @@ DownloadConstructor::parse_tracker(const Object& b) {
     }
   } else if (b.has_key("announce")) {
     add_tracker_single(b.get_key("announce"), 0);
-  } else if (!manager->dht_manager()->is_valid() ||
-             m_download->info()->is_private()) {
-    throw bencode_error("Could not find any trackers");
   }
 
   if (manager->dht_manager()->is_valid() && !m_download->info()->is_private()) {
