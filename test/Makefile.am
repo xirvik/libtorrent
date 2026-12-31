@@ -60,6 +60,8 @@ LibTorrent_Test_Common = \
 # circular references (other <-> torrent) that a single link pass cannot
 # close, so the leaf units the pass would miss are provided directly.
 LibTorrent_Test_Protocol_SOURCES = $(LibTorrent_Test_Common) \
+	protocol/test_diffie_hellman.cc \
+	protocol/test_diffie_hellman.h \
 	protocol/test_buffered_messages.cc \
 	protocol/test_buffered_messages.h \
 	protocol/test_download_slot_rotation.cc \

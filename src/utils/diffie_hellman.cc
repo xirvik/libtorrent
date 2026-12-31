@@ -11,6 +11,9 @@
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 
 namespace {
+
+constexpr long private_key_bits = 160;
+
 void
 dh_free(void* dh) { DH_free(static_cast<DH*>(dh)); }
 
@@ -42,6 +45,9 @@ DiffieHellman::DiffieHellman(const unsigned char *prime, int primeLength,
 
   if (dh_p == nullptr || dh_g == nullptr || !dh_set_pg(m_dh, dh_p, dh_g))
     throw internal_error("Could not generate Diffie-Hellman parameters");
+
+  if (!DH_set_length(dh_get(m_dh), private_key_bits))
+    throw internal_error("Could not set Diffie-Hellman private key length");
 
   DH_generate_key(dh_get(m_dh));
 }
