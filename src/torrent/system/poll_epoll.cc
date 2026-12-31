@@ -268,7 +268,7 @@ Poll::poll(std::chrono::microseconds timeout) {
   int nfds = ::epoll_wait(m_internal->m_fd,
                           m_internal->m_events.get(),
                           m_internal->m_max_events,
-                          static_cast<int>(timeout.count() / 1000));
+                          static_cast<int>(std::chrono::ceil<std::chrono::milliseconds>(timeout).count()));
 
   m_polling_state.fetch_and(~flag_state_mask, std::memory_order_release);
 
